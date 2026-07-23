@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Triángulo de Pascal y desarrollo de binomios</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --paper:#E9EEF4;
+  --card:#FFFFFF;
+  --ink:#152238;
+  --muted:#63748C;
+  --faint:#9BAABD;
+  --line:#C9D5E2;
+  --wash:#F5F8FB;
+  --mark:#C6296B;
+  --mark-soft:#FDE7F0;
+  --parent:#0B7C71;
+  --parent-soft:#D6EFEB;
+  --sans:"IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono:"IBM Plex Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --display:"Space Grotesk", var(--sans);
+}
+*{box-sizing:border-box;}
+html,body{margin:0;padding:0;}
+body{
+  background:var(--paper);
+  background-image:
+    linear-gradient(to right, rgba(21,34,56,.045) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(21,34,56,.045) 1px, transparent 1px);
+  background-size:22px 22px;
+  color:var(--ink);
+  font-family:var(--sans);
+  font-size:16px;line-height:1.5;
+  overflow-x:hidden;
+  -webkit-text-size-adjust:100%;
+}
+.wrap{max-width:1360px;margin:0 auto;padding:20px 16px 56px;}
+
+header{margin-bottom:18px;}
+.eyebrow{font-family:var(--mono);font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--muted);margin:0 0 6px;}
+h1{font-family:var(--display);font-weight:700;font-size:clamp(22px,5.4vw,32px);line-height:1.1;margin:0 0 6px;letter-spacing:-.01em;}
+.sub{margin:0;color:var(--muted);font-size:14px;max-width:56ch;}
+
+.panel{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:16px;}
+.panel-head{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:10px;margin-bottom:12px;}
+.panel-title{font-family:var(--mono);font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin:0;}
+
+/* ---- controles ---- */
+.builder{display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px;}
+.field{display:flex;flex-direction:column;gap:5px;}
+.field label{font-size:12px;color:var(--muted);font-weight:500;}
+input[type=text],select,input[type=number]{
+  font-family:var(--mono);font-size:16px;color:var(--ink);
+  background:var(--wash);border:1px solid var(--line);border-radius:8px;padding:9px 10px;min-width:0;
+}
+input[type=text]{width:104px;}
+input[type=number]{width:78px;}
+select{width:62px;text-align:center;padding-right:6px;}
+input:focus-visible,select:focus-visible,button:focus-visible{outline:2.5px solid var(--mark);outline-offset:2px;}
+.paren{font-family:var(--mono);font-size:26px;color:var(--muted);padding-bottom:6px;}
+.presets{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px;padding-top:14px;border-top:1px dashed var(--line);}
+.presets span{font-size:12px;color:var(--muted);align-self:center;margin-right:2px;}
+.chip{font-family:var(--mono);font-size:13px;cursor:pointer;background:transparent;border:1px solid var(--line);border-radius:999px;padding:6px 12px;color:var(--ink);}
+.chip:hover{border-color:var(--mark);color:var(--mark);}
+.err{color:var(--mark);font-size:13px;margin-top:10px;display:none;}
+.err.on{display:block;}
+
+/* ---- triángulo ---- */
+.zoom{display:flex;align-items:center;gap:6px;}
+.zoom button{
+  font-family:var(--mono);font-size:14px;line-height:1;width:30px;height:30px;cursor:pointer;
+  background:var(--wash);border:1px solid var(--line);border-radius:7px;color:var(--ink);
+}
+.zoom button:hover{border-color:var(--mark);color:var(--mark);}
+.zoom .lbl{font-size:12px;color:var(--muted);margin-right:2px;}
+
+.tri-frame{position:relative;}
+.tri-frame::before,.tri-frame::after{content:'';position:absolute;top:0;bottom:10px;width:36px;pointer-events:none;opacity:0;transition:opacity .18s ease;z-index:2;}
+.tri-frame::before{left:0;background:linear-gradient(to right,#fff 25%,rgba(255,255,255,0));}
+.tri-frame::after{right:0;background:linear-gradient(to left,#fff 25%,rgba(255,255,255,0));}
+.tri-frame.can-left::before{opacity:1;}
+.tri-frame.can-right::after{opacity:1;}
+.tri-scroll{overflow-x:auto;padding:6px 0 10px;scrollbar-width:thin;}
+.tri{display:flex;flex-direction:column;align-items:center;min-width:min-content;margin:0 auto;}
+.row{display:flex;justify-content:center;gap:var(--gap);margin-bottom:var(--gap);}
+.cell{
+  font-family:var(--mono);font-variant-numeric:tabular-nums;
+  font-size:var(--fs);line-height:1;padding:var(--pad);
+  border-radius:6px;border:1px solid transparent;background:transparent;
+  color:var(--faint);cursor:default;white-space:nowrap;
+}
+.row.active .cell{color:var(--ink);border-color:var(--line);background:var(--wash);cursor:pointer;}
+.row.active .cell:hover{border-color:var(--mark);color:var(--mark);background:var(--mark-soft);}
+/* especificidad alta a propósito: si no, la regla de la fila activa gana */
+.row .cell.parent{
+  background:var(--parent-soft);border-color:var(--parent);color:var(--parent);font-weight:600;
+}
+.row.active .cell.sel,.row .cell.sel{
+  background:var(--mark);border-color:var(--mark);color:#fff;font-weight:600;
+  box-shadow:0 0 0 3px var(--mark-soft), 0 3px 10px rgba(198,41,107,.35);
+}
+.recur{font-family:var(--mono);font-size:14px;text-align:center;margin:8px 0 0;min-height:22px;color:var(--muted);}
+.recur b{color:var(--parent);font-weight:600;}
+.recur .eq{color:var(--mark);font-weight:600;}
+.tri-note{font-size:13px;color:var(--muted);text-align:center;margin:8px 0 0;}
+
+/* ---- términos ---- */
+.terms{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:8px;}
+.term{
+  display:flex;flex-direction:column;gap:5px;align-items:flex-start;text-align:left;
+  font:inherit;color:inherit;cursor:pointer;
+  background:var(--wash);border:1px solid var(--line);border-left:3px solid var(--line);
+  border-radius:9px;padding:10px 12px;
+}
+.term:hover{border-color:var(--mark);border-left-color:var(--mark);}
+.term.sel{background:var(--card);border-color:var(--mark);border-left-color:var(--mark);box-shadow:0 0 0 3px var(--mark-soft);}
+.badge{display:flex;gap:8px;align-items:baseline;font-family:var(--mono);font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--faint);}
+.term.sel .badge{color:var(--mark);}
+.expr{font-family:var(--mono);font-size:17px;line-height:1.35;}
+.expr sup{font-size:.66em;}
+.raw{font-family:var(--mono);font-size:11.5px;color:var(--muted);line-height:1.4;}
+.raw sup{font-size:.7em;}
+
+/* ---- desarrollo completo ---- */
+.result{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 4px;font-family:var(--mono);font-size:clamp(15px,2.4vw,19px);}
+.atom{white-space:nowrap;padding:3px 5px;border-radius:5px;}
+.atom sup{font-size:.66em;}
+.atom.sel{background:var(--mark-soft);color:var(--mark);font-weight:600;}
+.op{color:var(--muted);padding:0 2px;}
+.check{margin-top:16px;padding-top:14px;border-top:1px dashed var(--line);font-size:13.5px;color:var(--muted);line-height:1.7;}
+.check b{font-family:var(--mono);color:var(--ink);font-weight:500;}
+.check .ok{color:var(--parent);font-weight:600;}
+
+@media (prefers-reduced-motion:no-preference){
+  .row.active .cell,.term,.atom{transition:background .13s ease,color .13s ease,border-color .13s ease,box-shadow .13s ease;}
+}
+footer{color:var(--muted);font-size:12.5px;text-align:center;margin-top:10px;}
+footer code{background:var(--card);border:1px solid var(--line);border-radius:5px;padding:1px 5px;font-family:var(--mono);}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <p class="eyebrow">Precálculo · desarrollo de binomios</p>
+  <h1>Del triángulo de Pascal al polinomio</h1>
+  <p class="sub">Cada número de la fila <i>n</i> es el coeficiente de un término. Tocá un número del triángulo para ver de dónde sale y qué término produce.</p>
+</header>
+
+<section class="panel">
+  <div class="panel-head"><p class="panel-title">Armá el binomio</p></div>
+  <div class="builder">
+    <span class="paren">(</span>
+    <div class="field">
+      <label for="a">Primer término</label>
+      <input type="text" id="a" value="x" autocapitalize="off" autocorrect="off" spellcheck="false">
+    </div>
+    <div class="field">
+      <label for="s">Signo</label>
+      <select id="s"><option value="-">−</option><option value="+">+</option></select>
+    </div>
+    <div class="field">
+      <label for="b">Segundo término</label>
+      <input type="text" id="b" value="y" autocapitalize="off" autocorrect="off" spellcheck="false">
+    </div>
+    <span class="paren">)</span>
+    <div class="field">
+      <label for="n">Exponente n</label>
+      <input type="number" id="n" value="6" min="0" max="30" step="1">
+    </div>
+  </div>
+  <div class="presets">
+    <span>Del libro:</span>
+    <button class="chip" data-a="x" data-s="-" data-b="y" data-n="20">52. (x − y)²⁰</button>
+    <button class="chip" data-a="x^(1/3)" data-s="-" data-b="y^(1/3)" data-n="9">56. (x^⅓ − y^⅓)⁹</button>
+  </div>
+  <p class="err" id="err"></p>
+</section>
+
+<section class="panel tri-panel">
+  <div class="panel-head">
+    <p class="panel-title">Triángulo de Pascal</p>
+    <div class="zoom">
+      <span class="lbl">Tamaño</span>
+      <button id="zout" aria-label="Reducir el triángulo">−</button>
+      <button id="zfit" aria-label="Ajustar el triángulo al ancho">↺</button>
+      <button id="zin" aria-label="Agrandar el triángulo">+</button>
+    </div>
+  </div>
+  <div class="tri-frame" id="triframe">
+    <div class="tri-scroll" id="triscroll"><div class="tri" id="tri"></div></div>
+  </div>
+  <p class="recur" id="recur"></p>
+  <p class="tri-note" id="trinote"></p>
+</section>
+
+<section class="panel">
+  <div class="panel-head"><p class="panel-title">Término por término</p></div>
+  <div class="terms" id="terms"></div>
+</section>
+
+<section class="panel">
+  <div class="panel-head"><p class="panel-title">Desarrollo completo</p></div>
+  <div class="result" id="result"></div>
+  <div class="check" id="check"></div>
+</section>
+
+<footer>Los exponentes de cada letra suman siempre n. Las potencias fraccionarias se escriben así: <code>x^(1/3)</code></footer>
+
+</div>
+
+<script>
+/* ---------- fracciones exactas con BigInt ---------- */
+function gcd(a,b){a=a<0n?-a:a;b=b<0n?-b:b;while(b){const t=a%b;a=b;b=t;}return a;}
+function F(n,d){
+  n=BigInt(n); d=d===undefined?1n:BigInt(d);
+  if(d===0n) throw new Error('div0');
+  if(d<0n){n=-n;d=-d;}
+  const g=gcd(n,d)||1n;
+  return {n:n/g,d:d/g};
+}
+const fmul=(a,b)=>F(a.n*b.n,a.d*b.d);
+const fadd=(a,b)=>F(a.n*b.d+b.n*a.d,a.d*b.d);
+const fpow=(a,k)=>F(a.n**k,a.d**k);
+const fstr=a=>a.d===1n?a.n.toString():a.n+'/'+a.d;
+const fone=a=>a.n===1n&&a.d===1n;
+const fzero=a=>a.n===0n;
+const fneg=a=>a.n<0n;
+const fabs=a=>F(a.n<0n?-a.n:a.n,a.d);
+
+/* ---------- lectura de un término ---------- */
+function parseTerm(raw){
+  let s=String(raw).replace(/\s+/g,'').replace(/[*·×]/g,'');
+  if(!s) return null;
+  let sign=1n;
+  if(s[0]==='+'||s[0]==='-'){ if(s[0]==='-') sign=-1n; s=s.slice(1); }
+  let coef=F(1n);
+  const m=/^(\d+)(?:\/(\d+))?/.exec(s);
+  if(m){ coef=F(BigInt(m[1]), m[2]?BigInt(m[2]):1n); s=s.slice(m[0].length); }
+  coef=fmul(coef,F(sign));
+  const vars=[];
+  while(s.length){
+    const mv=/^([a-zA-Z])/.exec(s);
+    if(!mv) return null;
+    s=s.slice(1);
+    let e=F(1n);
+    if(s[0]==='^'){
+      s=s.slice(1);
+      const me=/^\((-?\d+)(?:\/(\d+))?\)/.exec(s)||/^(-?\d+)(?:\/(\d+))?/.exec(s);
+      if(!me) return null;
+      e=F(BigInt(me[1]), me[2]?BigInt(me[2]):1n);
+      s=s.slice(me[0].length);
+    }
+    if(vars.some(v=>v.name===mv[1])) return null;
+    vars.push({name:mv[1],exp:e});
+  }
+  return {coef,vars};
+}
+
+/* ---------- escritura ---------- */
+const esc=t=>String(t).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+function varsHTML(vars){
+  return vars.filter(v=>!fzero(v.exp)).map(v=>{
+    if(fone(v.exp)) return esc(v.name);
+    return esc(v.name)+'<sup>'+esc(fstr(v.exp))+'</sup>';
+  }).join('');
+}
+function monoHTML(coef,vars){
+  const vs=varsHTML(vars);
+  const c=fabs(coef);
+  if(!vs) return fstr(c);
+  if(fone(c)) return vs;
+  return fstr(c)+vs;
+}
+/* la base tal como se escribe antes de simplificar: x, (3a), (−2b), (x^(1/3)) */
+function baseHTML(t,exp){
+  const vs=varsHTML(t.vars);
+  const c=t.coef;
+  let body;
+  if(!vs) body=(fneg(c)?'−':'')+fstr(fabs(c));
+  else if(fone(fabs(c))) body=(fneg(c)?'−':'')+vs;
+  else body=(fneg(c)?'−':'')+fstr(fabs(c))+vs;
+  const simple = !fneg(c) && fone(fabs(c)) && t.vars.length===1 && fone(t.vars[0].exp);
+  const b = simple ? body : '('+body+')';
+  return exp===1 ? b : b+'<sup>'+exp+'</sup>';
+}
+
+/* ---------- estado ---------- */
+const $=id=>document.getElementById(id);
+let sel=0, model=null, zoom=1;
+const smooth=!window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+function build(){
+  const A=parseTerm($('a').value);
+  const B=parseTerm($('b').value);
+  let n=parseInt($('n').value,10);
+  const err=$('err');
+  if(!A||!B){ err.textContent='Revisá los términos. Se escriben así: x, 3a, 2b, x^2, x^(1/3)'; err.classList.add('on'); return; }
+  if(!Number.isFinite(n)||n<0){ n=0; $('n').value=0; }
+  if(n>30){ n=30; $('n').value=30; }
+  err.classList.remove('on');
+
+  const signed={coef:fmul(B.coef,F($('s').value==='-'?-1n:1n)),vars:B.vars};
+
+  const rows=[];
+  for(let r=0;r<=n;r++){
+    const row=[1n];
+    for(let c=1;c<=r;c++) row.push(row[c-1]*BigInt(r-c+1)/BigInt(c));
+    rows.push(row);
+  }
+
+  const terms=[];
+  for(let k=0;k<=n;k++){
+    const K=BigInt(k), NK=BigInt(n-k);
+    const coef=fmul(F(rows[n][k]),fmul(fpow(A.coef,NK),fpow(signed.coef,K)));
+    const map=new Map();
+    A.vars.forEach(v=>map.set(v.name,fmul(v.exp,F(NK))));
+    signed.vars.forEach(v=>map.set(v.name,fadd(map.get(v.name)||F(0n),fmul(v.exp,F(K)))));
+    const vars=[...map].map(([name,exp])=>({name,exp}));
+    terms.push({k,coef,vars,binom:rows[n][k]});
+  }
+
+  model={A,B:signed,n,rows,terms};
+  if(sel>n) sel=0;
+  render();
+}
+
+/* El triángulo busca la letra más grande con la que la fila n todavía entra.
+   El zoom multiplica ese valor; si se pasa del ancho, aparece el desplazamiento. */
+function fitTriangle(){
+  const {n,rows}=model;
+  const tri=$('tri'), box=$('triscroll');
+  const cells=n+1;
+  const digits=rows[n].reduce((m,v)=>Math.max(m,v.toString().length),1);
+  const avail=Math.max(220,box.clientWidth-cells*2-4);
+  const padR = cells>14 ? 0.26 : 0.42;      /* filas largas: menos aire, más número */
+  const gapR = cells>14 ? 0.28 : 0.36;
+  const charR = 0.615;                      /* ancho de carácter monoespaciado */
+  const unit=cells*(charR*digits+2*padR)+n*gapR;
+  const fs=Math.max(9,Math.min(30,(avail/unit)*zoom));
+  tri.style.setProperty('--fs',fs.toFixed(2)+'px');
+  tri.style.setProperty('--gap',(fs*gapR).toFixed(2)+'px');
+  tri.style.setProperty('--pad',(fs*0.34).toFixed(2)+'px '+(fs*padR).toFixed(2)+'px');
+  updateFades();
+}
+function centerSelected(){
+  const box=$('triscroll'), cell=$('tri').querySelector('.cell.sel');
+  if(!cell||box.scrollWidth<=box.clientWidth+2) return;
+  const c=cell.getBoundingClientRect(), b=box.getBoundingClientRect();
+  const left=box.scrollLeft+(c.left-b.left)-(b.width-c.width)/2;
+  box.scrollTo({left:Math.max(0,left),behavior:smooth?'smooth':'auto'});
+}
+function updateFades(){
+  const box=$('triscroll'), frame=$('triframe');
+  const over=box.scrollWidth-box.clientWidth;
+  frame.classList.toggle('can-left',box.scrollLeft>4);
+  frame.classList.toggle('can-right',over>4&&box.scrollLeft<over-4);
+}
+
+function render(){
+  const {n,rows,terms,A,B}=model;
+
+  /* --- triángulo --- */
+  const tri=$('tri');
+  tri.innerHTML=rows.map((row,r)=>
+    '<div class="row'+(r===n?' active':'')+'" data-r="'+r+'">'+
+    row.map((v,c)=>{
+      const parent = r===n-1 && (c===sel-1||c===sel);
+      const cls='cell'+(r===n&&c===sel?' sel':'')+(parent?' parent':'');
+      return r===n
+        ? '<button class="'+cls+'" data-k="'+c+'" aria-pressed="'+(c===sel)+'" aria-label="coeficiente '+v+', término '+(c+1)+'">'+v+'</button>'
+        : '<span class="'+cls+'">'+v+'</span>';
+    }).join('')+'</div>'
+  ).join('');
+
+  const rec=$('recur');
+  if(n>=1){
+    const a=sel-1>=0?rows[n-1][sel-1]:0n;
+    const b=sel<=n-1?rows[n-1][sel]:0n;
+    rec.innerHTML='<b>'+a+'</b> + <b>'+b+'</b> = <span class="eq">'+rows[n][sel]+'</span>';
+  } else rec.textContent='';
+  $('trinote').textContent = n===0 ? 'Con n = 0 el desarrollo es simplemente 1.'
+    : 'En rosa, el coeficiente elegido de la fila '+n+'. En verde, los dos de arriba que lo generan.';
+
+  /* --- lista de términos --- */
+  $('terms').innerHTML=terms.map(t=>{
+    const raw=t.binom+' · '+baseHTML(A,n-t.k)+' · '+baseHTML(B,t.k);
+    return '<button class="term'+(t.k===sel?' sel':'')+'" data-k="'+t.k+'">'+
+      '<span class="badge"><span>término '+(t.k+1)+'</span><span>k = '+t.k+'</span></span>'+
+      '<span class="expr">'+(fneg(t.coef)?'−':'')+' '+monoHTML(t.coef,t.vars)+'</span>'+
+      '<span class="raw">'+raw+'</span></button>';
+  }).join('');
+
+  /* --- desarrollo completo --- */
+  $('result').innerHTML=terms.map((t,i)=>{
+    const op = fneg(t.coef) ? '−' : '+';
+    const lead = i===0 ? (fneg(t.coef)?'<span class="op">−</span>':'') : '<span class="op">'+op+'</span>';
+    return lead+'<span class="atom'+(t.k===sel?' sel':'')+'" data-k="'+t.k+'">'+monoHTML(t.coef,t.vars)+'</span>';
+  }).join('');
+
+  /* --- comprobación --- */
+  let sum=F(0n);
+  terms.forEach(t=>{sum=fadd(sum,t.coef);});
+  const expected=fpow(fadd(A.coef,B.coef),BigInt(n));
+  const names=[...new Set([...A.vars,...B.vars].map(v=>v.name))];
+  const subs=names.length?names.join(' = ')+' = 1':'sin variables';
+  const num='('+fstr(A.coef)+(fneg(B.coef)?' − ':' + ')+fstr(fabs(B.coef))+')<sup>'+n+'</sup>';
+  const ok=fstr(sum)===fstr(expected);
+  $('check').innerHTML='Comprobación: con '+esc(subs)+' el binomio vale <b>'+num+' = '+fstr(expected)+'</b>, '+
+    'así que los coeficientes del desarrollo deben sumar lo mismo. Suman <b>'+fstr(sum)+'</b> '+
+    (ok?'<span class="ok">✓</span>':'<span style="color:var(--mark)">✗</span>');
+
+  fitTriangle();
+  centerSelected();
+}
+
+/* ---------- eventos ---------- */
+['a','b','n','s'].forEach(id=>{
+  $(id).addEventListener('input',()=>{sel=0;build();});
+  $(id).addEventListener('change',()=>{sel=0;build();});
+});
+document.querySelectorAll('.chip').forEach(ch=>{
+  ch.addEventListener('click',()=>{
+    $('a').value=ch.dataset.a; $('s').value=ch.dataset.s;
+    $('b').value=ch.dataset.b; $('n').value=ch.dataset.n;
+    sel=0; build();
+  });
+});
+function pick(k){ sel=k; render(); }
+$('tri').addEventListener('click',e=>{const c=e.target.closest('.cell[data-k]'); if(c) pick(+c.dataset.k);});
+$('terms').addEventListener('click',e=>{const t=e.target.closest('.term'); if(t) pick(+t.dataset.k);});
+$('result').addEventListener('click',e=>{const a=e.target.closest('.atom'); if(a) pick(+a.dataset.k);});
+$('zin').addEventListener('click',()=>{zoom=Math.min(3,zoom*1.25);fitTriangle();centerSelected();});
+$('zout').addEventListener('click',()=>{zoom=Math.max(.5,zoom/1.25);fitTriangle();centerSelected();});
+$('zfit').addEventListener('click',()=>{zoom=1;fitTriangle();});
+$('triscroll').addEventListener('scroll',updateFades,{passive:true});
+let rt;
+window.addEventListener('resize',()=>{clearTimeout(rt);rt=setTimeout(()=>{if(model){fitTriangle();centerSelected();}},120);});
+
+build();
+window.addEventListener('load',()=>{if(model) fitTriangle();});
+</script>
+</body>
+</html>
